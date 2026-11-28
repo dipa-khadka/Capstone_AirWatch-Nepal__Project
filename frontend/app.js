@@ -276,17 +276,23 @@ async function history() {
   // One card per year (years that only have an aqi.in yearly average say so)
   $('#hcards').innerHTML = years.map(y => `<div class="card" style="border-top-color:${col(y.label)[0]}"><small>${y.year} average</small><b>${y.avg}</b>${tagHtml(y.label)}<small>${y.days ? y.days + ' day' + (y.days === 1 ? '' : 's') + ' of data' : 'Yearly average only (aqi.in)'}</small>${y.change !== null ? `<small>${y.change > 0 ? 'Rise' : 'Fall'} of ${Math.abs(y.change)}% from ${y.year - 1}</small>` : ''}${y.worst_month ? `<small>Worst month: ${fm(y.worst_month)} (AQI ${y.worst_avg})</small>` : ''}</div>`).join('');
 
-  // Four key numbers at the top
-  const have = d.months.filter(m => m.avg !== null);
+  // Four key numbers at the top. They follow the chosen year (or all years).
+  const have = months.filter(m => m.avg !== null);
   const totalDays = have.reduce((t, m) => t + m.days, 0);
-  const overall = totalDays ? Math.round(have.reduce((t, m) => t + m.avg * m.days, 0) / totalDays) : null;
-  const ex = d.extremes, ol = overall === null ? null : (BANDS.find(([, hi]) => overall <= hi) || BANDS[5])[2];
+  let overall = totalDays ? Math.round(have.reduce((t, m) => t + m.avg * m.days, 0) / totalDays) : null;
+  if (overall === null && years.length === 1 && years[0].avg !== null) overall = years[0].avg;   // a year with only an aqi.in yearly average
+  const solid = have.filter(m => m.days >= 10);                                                  // months with at least 10 days of data
+  const worst = solid.length ? solid.reduce((a, m) => m.avg > a.avg ? m : a) : null;
+  const best = solid.length ? solid.reduce((a, m) => m.avg < a.avg ? m : a) : null;
+  const ol = overall === null ? null : (BANDS.find(([, hi]) => overall <= hi) || BANDS[5])[2];
   const kpi = (label, big, sub, color) => `<div class="kpi" style="border-top-color:${color}"><small>${label}</small><b>${big}</b><span>${sub}</span></div>`;
   $('#hkpi').innerHTML =
-    kpi('Overall average AQI', overall ?? '-', ol ? ol : '', ol ? col(ol)[0] : 'var(--line)') +
-    (ex ? kpi('Most polluted month', ex.worst.avg, fm(ex.worst.month) + ' · ' + ex.worst.label, col(ex.worst.label)[0]) +
-          kpi('Cleanest month', ex.best.avg, fm(ex.best.month) + ' · ' + ex.best.label, col(ex.best.label)[0]) : '') +
-    kpi('Years covered', d.years.length, fm(d.from) + ' to ' + fm(d.to), 'var(--brand)');
+    kpi(yr === 'all' ? 'Overall average AQI' : yr + ' average AQI', overall ?? '-', ol ? ol : '', ol ? col(ol)[0] : 'var(--line)') +
+    (worst ? kpi('Most polluted month', worst.avg, fm(worst.month) + ' · ' + worst.label, col(worst.label)[0]) +
+             kpi('Cleanest month', best.avg, fm(best.month) + ' · ' + best.label, col(best.label)[0])
+           : kpi('Most polluted month', '-', 'Not enough monthly data', 'var(--line)') + kpi('Cleanest month', '-', 'Not enough monthly data', 'var(--line)')) +
+    (yr === 'all' ? kpi('Years covered', d.years.length, fm(d.from) + ' to ' + fm(d.to), 'var(--brand)')
+                  : kpi('Months with data', have.length, 'in ' + yr, 'var(--brand)'));
 
   // Heatmap: a row for every year, a square for every month. Dots mean the month is a model estimate.
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -294,7 +300,7 @@ async function history() {
   const badge = y => y.kind === 'station' ? 'Station' : y.kind === 'model' ? 'Model' : y.kind === 'yearly' ? 'aqi.in' : 'Mixed';
   let hm = '<div class="hrow hhead"><span></span>' + MONTHS.map(m => `<span>${m}</span>`).join('') + '<span>Year</span></div>';
   d.years.forEach(y => {
-    hm += `<div class="hrow"><span class="hy">${y.year}</span>` + MONTHS.map((_, i) => {
+    hm += `<div class="hrow${yr === 'all' ? '' : String(y.year) === yr ? ' sel' : ' dim'}"><span class="hy">${y.year}</span>` + MONTHS.map((_, i) => {
       const m = byMonth[`${y.year}-${String(i + 1).padStart(2, '0')}`];
       if (!m || m.avg === null) return '<span class="hc empty"></span>';
       const [bg2, fg2] = col(m.label);

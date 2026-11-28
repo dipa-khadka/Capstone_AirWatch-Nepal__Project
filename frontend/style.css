@@ -266,3 +266,8 @@ details.panel[open] summary { margin-bottom: 12px; }
 
 /* one-sentence summary above the Trends chart */
 .tsum { margin: 4px 0 14px; font-size: 18px; line-height: 1.5; color: var(--text); }
+
+/* History: the chosen year stands out in the month-by-month squares */
+.hrow.dim { opacity: .4; }
+.hrow.sel { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+#hhint { margin: 6px 0 12px; }
